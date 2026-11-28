@@ -15,9 +15,9 @@
 ---
 
 ## Architecture
-1. **Ingestion (`ev.telemetry.raw`, `chargers.status.raw`)**: `simulator/app.py` streams synthetic EV BMS + GPS + CAN-compatible payloads (`1 Hz`) and charging hub port/queue/grid status (`0.5 Hz`).
-2. **Condense Custom Transform 1 — `transforms/battery_guardrails`**: Computes sliding-window `dT/dt` thermal velocity, cell voltage spread (`ΔV`), physical-guarded internal resistance (`R_int`), projected range, and `0–100` Health Score; routes malformed payloads to `ev.telemetry.dlq` and emits `WARNING`/`CRITICAL` alerts to `ev.alerts.battery`.
-3. **Condense Custom Transform 2 — `transforms/charger_router`**: Consumes `ev.telemetry.enriched` and `chargers.status.raw` (with startup warmup gate) to rank stations by ETA, queue wait, grid load, and thermal derating (`<= 60 kW` + liquid-cooled preference), emitting live dispatches and `CLEARED` / `THERMAL_ABORT_CHARGING` events to `ev.charging.recommendations`.
+1. **Ingestion (`ev.telemetry.raw`, `chargers.status.raw`)**: Accepts both `simulator/app.py` (with fault/surge injection) **and** Condense's official `Data Simulator` (`condense-io/condense-data-simulator/utils/evDataSimulator.js` payloads including `location.*`, `battery.state_of_charge_pct`, `cell_voltage_min/max` in Volts, and `charging.is_charging`).
+2. **Condense Custom Transform 1 — `transforms/battery_guardrails`**: Computes sliding-window `dT/dt` thermal velocity, cell voltage spread (`ΔV`), physical-guarded internal resistance (`R_int`), projected range, and `0–100` Health Score; routes malformed payloads to `ev.telemetry.dlq`, exposes `/healthz` + `/readyz`, and emits `WARNING`/`CRITICAL` alerts to `ev.alerts.battery`.
+3. **Condense Custom Transform 2 — `transforms/charger_router`**: Consumes `ev.telemetry.enriched` and `chargers.status.raw` (with startup warmup gate) over Kafka (`TRANSPORT_MODE=kafka`), Condense v3 NATS JetStream (`TRANSPORT_MODE=nats`), or local relay (`TRANSPORT_MODE=local`) to rank stations by ETA, queue wait, grid load, and thermal derating (`<= 60 kW` + liquid-cooled preference), emitting live dispatches and `CLEARED` / `THERMAL_ABORT_CHARGING` events to `ev.charging.recommendations`.
 4. **Live Command Center (`bridge/` + `frontend/`)**: FastAPI WebSocket bridge (`:8000`) + React/Vite/Leaflet dashboard (`:5173`) with live fleet map, routing arcs, BMS sparklines, alert/dispatch feeds, and one-click demo fault/surge triggers.
 
 ---

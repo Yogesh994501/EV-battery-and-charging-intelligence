@@ -69,3 +69,48 @@ def test_normalize_rejects_out_of_range_soc() -> None:
     }
     with pytest.raises(ValidationError):
         normalize_raw_telemetry(raw)
+
+
+def test_normalize_official_condense_ev_simulator_payload() -> None:
+    """Exact payload emitted by github.com/condense-io/condense-data-simulator/utils/evDataSimulator.js."""
+    raw = {
+        "schema_version": "1.0",
+        "event_type": "ev_battery_telemetry",
+        "asset_id": "EV_044",
+        "asset_type": "electric_car",
+        "device_id": "BMS_044",
+        "timestamp": "2026-11-28T08:56:00.000Z",
+        "make_model": "Tata Nexon EV",
+        "odometer_km": 52100.4,
+        "battery": {
+            "battery_voltage": 334.2,
+            "battery_current_amp": 42.5,
+            "battery_capacity_kwh": 40.5,
+            "state_of_charge_pct": 24.0,
+            "state_of_health_pct": 89.0,
+            "battery_temp_min_c": 36.0,
+            "battery_temp_max_c": 41.0,
+            "battery_temp_avg_c": 38.5,
+            "cell_voltage_min": 3.41,
+            "cell_voltage_max": 3.57,
+        },
+        "charging": {
+            "is_charging": False,
+            "charging_station_id": None,
+        },
+        "location": {
+            "latitude": 12.9616,
+            "longitude": 77.6387,
+        },
+    }
+    norm = normalize_raw_telemetry(raw)
+    assert norm.vehicle_id == "EV_044"
+    assert norm.latitude == 12.9616
+    assert norm.longitude == 77.6387
+    assert norm.soc_pct == 24.0
+    assert norm.pack_voltage_v == 334.2
+    assert norm.pack_current_a == 42.5
+    assert norm.pack_temp_c == 41.0
+    assert norm.min_cell_mv == 3410.0
+    assert norm.max_cell_mv == 3570.0
+    assert norm.charging_state == "DISCHARGING"

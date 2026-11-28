@@ -20,11 +20,11 @@ def configure_json_logging(service_name: str, level: int = logging.INFO) -> logg
 
 
 def start_healthz_server(port: int, status_fn: Callable[[], dict]) -> ThreadingHTTPServer:
-    """Start a daemon HTTP server exposing GET /healthz for container readiness probes."""
+    """Start a daemon HTTP server exposing /healthz and /readyz for Condense probes."""
 
     class _Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802
-            if self.path != "/healthz":
+            if self.path not in ("/healthz", "/readyz"):
                 self.send_response(404)
                 self.end_headers()
                 return

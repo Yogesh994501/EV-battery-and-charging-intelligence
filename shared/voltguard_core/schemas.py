@@ -175,19 +175,41 @@ def normalize_raw_telemetry(payload: dict[str, Any]) -> NormalizedTelemetry:
     if not isinstance(payload, dict):
         raise ValueError("Telemetry payload must be a JSON object")
 
-    vehicle_id = _first_present(payload, "vehicle_id", "vehicleId", "device_id", "asset_id")
+    vehicle_id = _first_present(payload, "vehicle_id", "vehicleId", "asset_id", "device_id")
     raw_ts = _first_present(payload, "timestamp", "ts", "event_time")
     timestamp = _parse_timestamp(raw_ts) if raw_ts is not None else datetime.now(timezone.utc)
 
-    latitude = _first_present(payload, "latitude", "lat")
-    longitude = _first_present(payload, "longitude", "lon", "lng")
+    latitude = _first_present(payload, "latitude", "lat", "location.latitude", "location.lat")
+    longitude = _first_present(payload, "longitude", "lon", "lng", "location.longitude", "location.lon", "location.lng")
     speed_kmh = _first_present(payload, "speed_kmh", "speed")
-    soc_pct = _first_present(payload, "soc_pct", "soc", "battery.soc")
-    pack_voltage_v = _first_present(payload, "pack_voltage_v", "battery.voltage", "voltage")
-    pack_current_a = _first_present(payload, "pack_current_a", "battery.current", "current")
-    pack_temp_c = _first_present(payload, "pack_temp_c", "battery.temp_c", "battery.temperature", "temp_c")
+    soc_pct = _first_present(payload, "soc_pct", "soc", "battery.soc", "battery.state_of_charge_pct")
+    pack_voltage_v = _first_present(payload, "pack_voltage_v", "battery.voltage", "battery.battery_voltage", "voltage")
+    pack_current_a = _first_present(
+        payload, "pack_current_a", "battery.current", "battery.battery_current_amp", "current"
+    )
+    pack_temp_c = _first_present(
+        payload,
+        "pack_temp_c",
+        "battery.temp_c",
+        "battery.temperature",
+        "battery.battery_temp_max_c",
+        "battery.battery_temp_avg_c",
+        "temp_c",
+    )
+
     min_cell_mv = _first_present(payload, "battery.min_cell_mv", "min_cell_mv")
     max_cell_mv = _first_present(payload, "battery.max_cell_mv", "max_cell_mv")
+    if min_cell_mv is None:
+        raw_cell_v_min = _first_present(payload, "battery.cell_voltage_min", "cell_voltage_min")
+        if raw_cell_v_min is not None:
+            v_min = float(raw_cell_v_min)
+            min_cell_mv = round(v_min * 1000.0 if v_min < 20.0 else v_min, 2)
+    if max_cell_mv is None:
+        raw_cell_v_max = _first_present(payload, "battery.cell_voltage_max", "cell_voltage_max")
+        if raw_cell_v_max is not None:
+            v_max = float(raw_cell_v_max)
+            max_cell_mv = round(v_max * 1000.0 if v_max < 20.0 else v_max, 2)
+
     odometer_km = _first_present(payload, "odometer_km")
     ambient_temp_c = _first_present(payload, "ambient_temp_c", "battery.ambient_temp_c")
 
@@ -195,8 +217,11 @@ def normalize_raw_telemetry(payload: dict[str, Any]) -> NormalizedTelemetry:
         raise ValueError("Missing required battery current field")
 
     raw_state = _first_present(payload, "charging_state")
+    is_charging_flag = _first_present(payload, "charging.is_charging", "is_charging")
     if isinstance(raw_state, str) and raw_state.upper() in {"CHARGING", "DISCHARGING", "IDLE"}:
         charging_state: ChargingState = raw_state.upper()  # type: ignore[assignment]
+    elif isinstance(is_charging_flag, bool):
+        charging_state = "CHARGING" if is_charging_flag else "DISCHARGING"
     else:
         charging_state = "CHARGING" if float(pack_current_a) < -2.0 else "DISCHARGING"
 
