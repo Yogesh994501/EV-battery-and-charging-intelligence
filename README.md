@@ -12,6 +12,11 @@
 - **Defined Mobility Problem:** Solves delayed thermal runaway/cell degradation detection and congestion-blind EV charging dispatch for commercial EV fleets.
 - **Strictly Sandboxed:** All coordinates, BMS/CAN payloads (`EV-101`..`EV-112`), and charging hubs (`HUB-BLR-01`..`08`) are synthetic Bengaluru simulations—zero physical vehicles or live infrastructure.
 
+## Disclosures (Configure 2026 Rules)
+- **Pre-built Frontends, Frameworks & Libraries:** React, Vite, TypeScript, Tailwind CSS, Leaflet (`react-leaflet`), Lucide React, FastAPI, Uvicorn, Pydantic, `httpx`, `confluent-kafka`, `nats-py`, and `pytest`.
+- **AI Tools Used:** Antigravity AI coding assistant (specification design, Goldfish review, implementation, and tests) and Condense Vapr (workspace pipeline setup).
+- **Originality & Build Window:** All backend streaming code, BMS anomaly math, smart charger scoring logic, and simulator were authored during the Configure 2026 48-hour build window.
+
 ---
 
 ## Architecture
