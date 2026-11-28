@@ -1,0 +1,57 @@
+services:
+  redpanda:
+    image: redpandadata/redpanda:v24.2.4
+    command:
+      - redpanda
+      - start
+      - --kafka-addr
+      - internal://0.0.0.0:29092,external://0.0.0.0:9092
+      - --advertise-kafka-addr
+      - internal://redpanda:29092,external://localhost:9092
+      - --smp
+      - "1"
+      - --memory
+      - 512M
+      - --overprovisioned
+    ports:
+      - "9092:9092"
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  topic-init:
+    image: redpandadata/redpanda:v24.2.4
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        rpk topic create ev.telemetry.raw ev.telemetry.enriched ev.alerts.battery ev.charging.recommendations ev.telemetry.dlq -p 1 -r 1 --brokers redpanda:29092 || true;
+        rpk topic create chargers.status.raw -p 1 -r 1 -c cleanup.policy=compact --brokers redpanda:29092 || true;
+
+  battery-guardrails:
+    build:
+      context: .
+      dockerfile: transforms/battery_guardrails/Dockerfile
+    depends_on:
+      topic-init:
+        condition: service_completed_successfully
+    environment:
+      TRANSPORT_MODE: kafka
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:29092
+      KAFKA_SECURITY_PROTOCOL: PLAINTEXT
+
+  charger-router:
+    build:
+      context: .
+      dockerfile: transforms/charger_router/Dockerfile
+    depends_on:
+      topic-init:
+        condition: service_completed_successfully
+    environment:
+      TRANSPORT_MODE: kafka
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:29092
+      KAFKA_SECURITY_PROTOCOL: PLAINTEXT

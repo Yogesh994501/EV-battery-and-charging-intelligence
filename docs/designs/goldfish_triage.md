@@ -1,0 +1,23 @@
+# Goldfish Review Triage Report — VoltGuard
+
+**Specification:** [ev-battery-charging-guardrails.md](file:///C:/Users/yy003/.gemini/antigravity/scratch/voltguard-ev-intelligence/docs/designs/ev-battery-charging-guardrails.md)  
+**Reviewers:** `egm-comprehension`, `egm-design`, `egm-implementation-readiness` (zero-context isolated audit)  
+**Date:** 2026-11-28  
+
+---
+
+## Summary of Consolidated Findings & Resolutions
+
+| Priority | Finding | Decision | Resolution Applied in Spec |
+| :--- | :--- | :--- | :--- |
+| 🔴 Blocker | **Condense CTF runtime contract & `voltguard_core` packaging gap** | Fix | Defined `confluent-kafka` worker contract (`main.py`), manual offset commits after `flush()`, `/healthz` HTTP probe, `SIGTERM` drain, repo-root Docker context + `scripts/bundle_ctf.py` to vendor `voltguard_core` for Condense IDE upload, plus `TRANSPORT_MODE=local` for Docker-free local E2E verification. |
+| 🔴 Blocker | **Multi-topic partition skew & startup race in `charger-router`** | Fix | Fixed single-replica / 1-partition constraint on `chargers.status.raw` (`cleanup.policy=compact`, `auto.offset.reset=earliest`) and added explicit station-cache warmup gate (`>= 1` station or `3.0 s` grace timeout) before scoring EVs. |
+| 🔴 Blocker | **In-memory state loss & poisoned `R_int` `baseline_mohm`** | Fix | Fixed `baseline_mohm = 35.0` from static pack config (never overwritten by first runtime sample), added manual offset commit policy, sorted sliding window (`bisect.insort`, 60 s prune, `maxlen=300`), and physical `ΔV * ΔI < 0` + same-mode + `[5, 300] mΩ` guards. |
+| 🔴 Blocker | **Missing `projected_range_km` formula & `battery_math` / `charger_scoring` function signatures** | Fix | Specified exact `projected_range_km` formula (`nominal_range_km = 320.0` with thermal derate factor) and concrete typed Python classes/signatures for `schemas.py`, `battery_math.py`, `charger_scoring.py`, and `fleet_engine.py`. |
+| 🔴 Blocker | **Bridge Kafka consumer concurrency, WS backpressure, route mismatch (`WS /stream` vs `WS /ws/stream`), & Simulator CORS/proxy** | Fix | Standardized on `WS /ws/stream`, `bridge` on `:8000`, `simulator` on `:8001`. Bridge runs Kafka consumer in a daemon thread feeding bounded `asyncio.Queue(maxsize=500)` (`drop-oldest` on telemetry), enforces `2.0 s` `asyncio.wait_for` on WS sends, proxies `/api/sim/*` -> `SIMULATOR_URL`, and configures Vite `/api` + `/ws` proxies + explicit CORS. |
+| 🔴 Blocker | **Missing schemas (`ev.telemetry.dlq`, `/api/snapshot`, WS `metrics`), alert severity rules, & `alert_id` collision** | Fix | Added exact JSON schemas for `ev.telemetry.dlq`, `GET /api/snapshot`, and WS `metrics`; limited `ev.alerts.battery` emissions to `WARNING`/`CRITICAL`; updated `alert_id` to `alt-{vehicle_id}-{rule_code}-{epoch_ms}`; and added full 9-rule template table. |
+| 🔴 Blocker | **Unspecified Python & Node dependency versions** | Fix | Pinned explicit dependency tables (`confluent-kafka`, `pydantic>=2.9`, `fastapi`, `uvicorn[standard]`, `httpx`, `pytest`; `react`, `vite`, `typescript`, `tailwindcss`, `leaflet`, `react-leaflet`, `lucide-react`). |
+| 🟡 Warning | **Thermal threshold mismatch (`48°C` vs `52°C`), discontinuous `wait_min`, `0.0` score collapse, `CHARGING` suppression & `OFFLINE` fallback** | Fix | Added `THERMAL_WATCH` (`48.0°C`) aligned with thermal-aware routing; smoothed `wait_min` and asymptotic score `100 / (1 + total_cost / 30)`; defined all power-tier penalties; suppressed recommendations while `CHARGING` unless `CRITICAL`; added `CLEARED` & `NO_STATIONS_ONLINE` lifecycle events; defined top-3 `alternatives` + `rejection_reason`. |
+| 🟡 Warning | **Ambiguous flat vs nested starter-kit mapping & unused `Geo` / `CAN[]`** | Fix | Enumerated exact alias precedence in `normalize_raw_telemetry()`, documented `CAN[]`/`odometer_km`/`ambient_temp_c` as optional passthrough metadata, and moved Condense Geofencing utility to optional §9 enhancement. **Pending user confirmation of actual Discord starter-kit JSON sample.** |
+| 🟡 Warning | **Missing `docker-compose.yml` listeners, simulator cadence/coordinates, & concrete test vectors** | Fix | Added Redpanda/Kafka dual-listener config (`29092`/`9092`), Bengaluru fleet/hub seed table, `1 Hz`/`0.5 Hz` cadences, exact scenario deltas, and numeric unit test assertions + `@pytest.mark.integration` gating. |
+| 🟢 Nit | **Map tile URL & `DemoControls` target defaults** | Fix | Specified CartoDB Dark Matter tile URL with graceful grid/SVG fallback and populated `DemoControls` targets dynamically from `/api/snapshot` (defaulting to `EV-104` and `HUB-BLR-01`). |
