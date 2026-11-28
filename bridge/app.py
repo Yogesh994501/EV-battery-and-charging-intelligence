@@ -82,6 +82,8 @@ app.add_middleware(
 
 
 @app.get("/api/health")
+@app.get("/healthz")
+@app.get("/readyz")
 def get_health() -> dict[str, Any]:
     return {"status": "ok", **stream_state.metrics_snapshot()}
 

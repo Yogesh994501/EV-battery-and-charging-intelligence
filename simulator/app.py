@@ -169,6 +169,8 @@ app.add_middleware(
 
 
 @app.get("/api/health")
+@app.get("/healthz")
+@app.get("/readyz")
 def health() -> dict[str, Any]:
     return {"status": "ok", "transport_mode": settings.transport_mode, "vehicles": len(engine.vehicles), "chargers": len(engine.chargers)}
 
