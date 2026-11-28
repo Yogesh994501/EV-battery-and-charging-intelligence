@@ -1,0 +1,57 @@
+name: Build and Push Condense Docker Images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "shared/**"
+      - "transforms/**"
+      - "simulator/**"
+      - ".github/workflows/build-condense-images.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: voltguard-battery-guardrails
+            dockerfile: transforms/battery_guardrails/Dockerfile
+          - name: voltguard-charger-router
+            dockerfile: transforms/charger_router/Dockerfile
+          - name: voltguard-simulator
+            dockerfile: simulator/Dockerfile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Lowercase owner name
+        id: owner
+        run: echo "repo_owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: |
+            ghcr.io/${{ steps.owner.outputs.repo_owner }}/${{ matrix.name }}:1.0.0
+            ghcr.io/${{ steps.owner.outputs.repo_owner }}/${{ matrix.name }}:latest
