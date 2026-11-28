@@ -24,7 +24,7 @@ def _load_bundle(name: str) -> ModuleType:
 
 def test_condense_two_file_bundles_work_standalone() -> None:
     for name in ("battery_guardrails", "charger_router", "voltguard_simulator"):
-        assert sorted(p.name for p in (BUNDLES / name).iterdir()) == ["main.py", "requirements.txt"]
+        assert sorted(p.name for p in (BUNDLES / name).iterdir()) == ["Dockerfile", "main.py", "requirements.txt"]
 
     bg = _load_bundle("battery_guardrails")
     cr = _load_bundle("charger_router")

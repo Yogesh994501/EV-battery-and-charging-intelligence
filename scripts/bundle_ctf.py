@@ -118,7 +118,35 @@ def main() -> None:
         out_dir.mkdir(parents=True, exist_ok=True)
         (out_dir / "main.py").write_text(_compose_single_file(title, modules), encoding="utf-8")
         shutil.copy2(req_path, out_dir / "requirements.txt")
-        print(f"Bundled 2-file Condense package -> {out_dir}")
+        if name == "voltguard_simulator":
+            dockerfile = (
+                "FROM python:3.11-slim\n"
+                "WORKDIR /app\n"
+                "COPY requirements.txt /app/requirements.txt\n"
+                "RUN pip install --no-cache-dir -r /app/requirements.txt\n"
+                "COPY main.py /app/main.py\n"
+                "ENV PYTHONUNBUFFERED=1\n"
+                "ENV TRANSPORT_MODE=kafka\n"
+                "ENV SIMULATOR_PORT=8001\n"
+                "EXPOSE 8001\n"
+                'CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001"]\n'
+            )
+        else:
+            port = "8081" if name == "battery_guardrails" else "8082"
+            dockerfile = (
+                "FROM python:3.11-slim\n"
+                "WORKDIR /app\n"
+                "COPY requirements.txt /app/requirements.txt\n"
+                "RUN pip install --no-cache-dir -r /app/requirements.txt\n"
+                "COPY main.py /app/main.py\n"
+                "ENV PYTHONUNBUFFERED=1\n"
+                "ENV TRANSPORT_MODE=kafka\n"
+                f"ENV HEALTHZ_PORT={port}\n"
+                f"EXPOSE {port}\n"
+                'CMD ["python", "main.py"]\n'
+            )
+        (out_dir / "Dockerfile").write_text(dockerfile, encoding="utf-8")
+        print(f"Bundled self-contained Condense package -> {out_dir}")
 
 
 if __name__ == "__main__":
